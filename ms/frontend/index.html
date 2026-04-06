@@ -1,0 +1,375 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Control | Inventory Management</title>
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <div class="sidebar-logo" title="Control">C</div>
+  <div class="nav-item active" onclick="showPage('dashboard')" title="Dashboard">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+  </div>
+  <div class="nav-item" onclick="showPage('products')" title="Products">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg>
+  </div>
+  <div class="nav-item" onclick="showPage('pos')" title="Point of Sale">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4M2 10h20"/></svg>
+    <span class="nav-badge" id="nav-pos-badge" style="display:none">POS</span>
+  </div>
+  <div class="nav-item" onclick="showPage('scanner')" title="Barcode Scanner">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h2M9 5h2M15 5h2M3 9h6M12 9h6M3 13h2M9 13h2M15 13h2M3 17h6M12 17h6"/></svg>
+  </div>
+  <div class="nav-item" onclick="showPage('categories')" title="Categories">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+  </div>
+  <div class="nav-item" onclick="showPage('inventory')" title="Inventory">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+  </div>
+  <!-- Alert Bell -->
+  <div class="nav-item" onclick="toggleAlertPanel()" title="Stock Alerts" style="margin-top:auto;position:relative">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/></svg>
+    <span class="alert-badge" id="alert-badge" style="display:none">0</span>
+  </div>
+</nav>
+
+<!-- ALERT PANEL -->
+<div class="alert-panel" id="alert-panel" style="display:none">
+  <div class="alert-panel-header">
+    <div class="alert-panel-title">⚠️ Stock Alerts</div>
+    <button onclick="toggleAlertPanel()" style="background:none;border:none;cursor:pointer;font-size:16px;color:var(--text-light)">✕</button>
+  </div>
+  <div id="alert-list"></div>
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="main">
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-header">
+        <div class="page-title">Dashboard</div>
+        <div style="display:flex;gap:10px">
+          <button class="btn-add" onclick="generatePDF('sales')" title="Export PDF">📄 PDF Report</button>
+          <button class="btn-add" onclick="showPage('pos')">⚡ Quick Sale</button>
+        </div>
+      </div>
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-label">Total Revenue</div>
+          <div class="stat-value" id="stat-revenue">0 د.ع</div>
+          <span class="stat-badge badge-green">▲ All Time</span>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Sales Volume</div>
+          <div class="stat-value" id="stat-sales">0</div>
+          <span class="stat-badge badge-blue">Transactions</span>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Stock Units</div>
+          <div class="stat-value" id="stat-products">0</div>
+          <span class="stat-badge badge-green">In Store</span>
+        </div>
+        <div class="stat-card danger-card" onclick="toggleAlertPanel()">
+          <div class="stat-label">Stock Alerts</div>
+          <div class="stat-value" id="stat-lowstock">0</div>
+          <span class="stat-badge badge-red">Tap to View ›</span>
+        </div>
+      </div>
+
+      <div class="section-row">
+        <div class="section-block">
+          <div class="page-header" style="margin-bottom:16px">
+            <div style="font-size:14px;font-weight:700">Weekly Performance</div>
+          </div>
+          <div class="chart-area" id="weekly-chart"></div>
+          <div style="display:flex;gap:6px;justify-content:center;margin-top:6px" id="weekly-labels"></div>
+        </div>
+        <div class="section-block">
+          <div class="page-header" style="margin-bottom:16px">
+            <div style="font-size:14px;font-weight:700">Stock Overview</div>
+          </div>
+          <div id="stock-progress"></div>
+        </div>
+      </div>
+
+      <div class="section-block">
+        <div class="page-header" style="margin-bottom:16px">
+          <div style="font-size:14px;font-weight:700">Recent Transactions</div>
+          <button class="btn-add" onclick="showPage('pos')">+ Add Sale</button>
+        </div>
+        <table class="data-table">
+          <thead><tr><th>Product</th><th>Category</th><th>Qty</th><th>Price</th><th>Date</th><th>Total</th><th>Profit</th><th></th></tr></thead>
+          <tbody id="sales-table-body"><tr><td colspan="8"><div class="empty-state">No transactions yet.</div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PRODUCTS -->
+    <div class="page" id="page-products">
+      <div class="page-header">
+        <div class="page-title">Product Catalog</div>
+        <div style="display:flex;gap:10px">
+          <button class="btn-add" onclick="generatePDF('inventory')" title="Export inventory PDF">📄 Export</button>
+          <button class="btn-add" onclick="openModal('add-product')">+ Add Product</button>
+        </div>
+      </div>
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" placeholder="Search by name or SKU..." oninput="filterProducts(this.value)">
+      </div>
+      <div class="tabs">
+        <div class="tab active" onclick="filterProductTab(this,'all')">All</div>
+        <div class="tab" onclick="filterProductTab(this,'in-stock')">Healthy</div>
+        <div class="tab" onclick="filterProductTab(this,'low')">Low Stock</div>
+        <div class="tab" onclick="filterProductTab(this,'out')">Empty</div>
+      </div>
+      <div class="products-grid" id="products-grid"></div>
+    </div>
+
+    <!-- POS PAGE -->
+    <div class="page" id="page-pos">
+      <div class="page-header">
+        <div class="page-title">⚡ Point of Sale</div>
+        <div style="display:flex;gap:10px">
+          <button class="btn-add" onclick="clearCart()">🗑️ Clear Cart</button>
+          <button class="btn-add" onclick="openModal('add-product')">+ New Product</button>
+        </div>
+      </div>
+      <div class="pos-layout">
+        <!-- Left: Product Grid -->
+        <div class="pos-products">
+          <div class="search-bar" style="margin-bottom:14px">
+            <span class="search-icon">🔍</span>
+            <input type="text" placeholder="Search products..." oninput="filterPosProducts(this.value)">
+          </div>
+          <div class="pos-grid" id="pos-product-grid"></div>
+        </div>
+
+        <!-- Right: Cart -->
+        <div class="pos-cart">
+          <div class="pos-cart-header">🛒 Cart</div>
+          <div class="pos-cart-items" id="pos-cart-items">
+            <div class="empty-state">No items added yet.</div>
+          </div>
+          <div class="pos-cart-footer">
+            <div class="pos-total-row">
+              <span>Subtotal</span>
+              <span id="pos-subtotal">0 د.ع</span>
+            </div>
+            <div class="form-group" style="margin:8px 0">
+              <label style="font-size:11px;font-weight:600;color:var(--text-light);text-transform:uppercase">Transaction Name</label>
+              <input type="text" id="pos-sale-name" placeholder="e.g. Morning Sale, Customer Ali..." style="width:100%;border:1.5px solid var(--border);border-radius:8px;padding:8px;font-size:13px;font-family:inherit;background:var(--bg)">
+            </div>
+            <div class="form-group" style="margin:8px 0">
+              <label style="font-size:11px;font-weight:600;color:var(--text-light);text-transform:uppercase">Date &amp; Time</label>
+              <input type="datetime-local" id="pos-date" style="width:100%;border:1.5px solid var(--border);border-radius:8px;padding:8px;font-size:13px;font-family:inherit;background:var(--bg)">
+            </div>
+            <div class="form-group" style="margin-bottom:12px">
+              <label style="font-size:11px;font-weight:600;color:var(--text-light);text-transform:uppercase">Notes</label>
+              <textarea id="pos-notes" placeholder="Customer info, discount..." style="width:100%;border:1.5px solid var(--border);border-radius:8px;padding:8px;font-size:13px;font-family:inherit;background:var(--bg);resize:none;height:55px"></textarea>
+            </div>
+            <button class="pos-checkout-btn" onclick="posCheckout()">&#x2713; Complete Sale</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCANNER -->
+    <div class="page" id="page-scanner">
+      <div class="page-header">
+        <div class="page-title">Barcode Scanner</div>
+        <button class="btn-add" onclick="toggleScanner()">📷 Start Camera</button>
+      </div>
+      <div class="scanner-layout">
+        <div class="section-block scanner-left">
+          <div class="scanner-hint">Point your camera at a barcode, or enter the SKU manually below.</div>
+          <div id="scanner-cam-wrap" style="display:none">
+            <div id="reader"></div>
+            <button class="btn btn-secondary" style="margin-top:12px;width:100%" onclick="stopScanner()">■ Stop Camera</button>
+          </div>
+          <div>
+            <div class="scanner-manual-title">🔎 Manual Lookup</div>
+            <div class="search-bar" style="margin-bottom:0">
+              <span class="search-icon">📦</span>
+              <input type="text" id="manual-sku" placeholder="SKU or product name..." onkeydown="if(event.key==='Enter') lookupManual()">
+              <button class="btn btn-primary" style="padding:6px 16px;font-size:12px" onclick="lookupManual()">Search</button>
+            </div>
+          </div>
+        </div>
+        <div class="section-block scanner-right" id="scan-result-panel">
+          <div class="scan-placeholder">
+            <div style="font-size:48px;margin-bottom:12px">📷</div>
+            <div style="font-size:14px;font-weight:600;color:var(--text-dark);margin-bottom:6px">Ready to Scan</div>
+            <div style="font-size:12px;color:var(--text-light)">Start camera or enter SKU</div>
+          </div>
+        </div>
+      </div>
+      <div class="section-block" style="margin-top:20px">
+        <div class="page-header" style="margin-bottom:14px">
+          <div style="font-size:14px;font-weight:700">Recent Scans</div>
+          <button class="btn btn-secondary" style="padding:5px 12px;font-size:12px" onclick="clearScanHistory()">Clear</button>
+        </div>
+        <div id="scan-history"><div class="empty-state">No scans yet.</div></div>
+      </div>
+    </div>
+
+    <!-- CATEGORIES -->
+    <div class="page" id="page-categories">
+      <div class="page-header">
+        <div class="page-title">Categories</div>
+        <button class="btn-add" onclick="openModal('add-category')">+ New Category</button>
+      </div>
+      <div class="category-grid" id="categories-grid"></div>
+    </div>
+
+    <!-- INVENTORY -->
+    <div class="page" id="page-inventory">
+      <div class="page-header">
+        <div class="page-title">Inventory</div>
+        <button class="btn-add" onclick="generatePDF('inventory')">📄 Export PDF</button>
+      </div>
+      <div class="section-block">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Product</th><th>SKU</th><th>Category</th><th>Colors</th>
+              <th>Price</th><th>Initial Stock</th><th>Units Sold</th>
+              <th>Remaining</th><th>Revenue</th><th>Net Profit</th><th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="inventory-table"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div>
+      <div class="calendar-header">
+        <div class="panel-section-title" id="cal-month-label"></div>
+        <div class="cal-nav">
+          <button class="cal-btn" onclick="changeMonth(-1)">‹</button>
+          <button class="cal-btn" onclick="changeMonth(1)">›</button>
+        </div>
+      </div>
+      <div class="cal-grid" id="calendar-grid"></div>
+    </div>
+    <div id="day-panel" class="day-panel" style="display:none"></div>
+    <div>
+      <div class="panel-section-title">System Activity</div>
+      <div id="activity-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODALS ===== -->
+
+<!-- ADD PRODUCT -->
+<div class="modal-overlay" id="modal-add-product">
+  <div class="modal">
+    <h3>Product Entry</h3>
+    <div class="form-row">
+      <div class="form-group"><label>Product Name *</label><input type="text" id="p-name" placeholder="e.g. Blue Jacket"></div>
+      <div class="form-group"><label>SKU / Barcode</label><input type="text" id="p-sku" placeholder="Auto-generated if empty"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Category</label><select id="p-category"></select></div>
+      <div class="form-group"><label>Selling Price (د.ع) *</label><input type="number" id="p-price" placeholder="0" oninput="calcProfitPreview()"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Cost Price (د.ع)</label><input type="number" id="p-cost" placeholder="0" oninput="calcProfitPreview()"></div>
+      <div class="form-group">
+        <label>Profit per Unit (Auto)</label>
+        <div id="profit-preview" class="profit-preview">Enter prices above</div>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Stock Units</label><input type="number" id="p-stock" value="0"></div>
+      <div class="form-group"><label>Low Stock Alert At</label><input type="number" id="p-threshold" value="5"></div>
+    </div>
+    <div class="form-row full">
+      <div class="form-group"><label>Product Image</label><input type="file" id="p-image" accept="image/*" onchange="handleProductImage(this)"></div>
+    </div>
+    <div class="form-row full">
+      <div class="form-group">
+        <label>Color Options</label>
+        <div class="color-picker-row" id="color-picker">
+          <div class="color-opt selected" style="background:#1a1d23" data-color="#1a1d23" onclick="toggleColor(this)"></div>
+          <div class="color-opt" style="background:#4a7cfe" data-color="#4a7cfe" onclick="toggleColor(this)"></div>
+          <div class="color-opt" style="background:#3ecf8e" data-color="#3ecf8e" onclick="toggleColor(this)"></div>
+          <div class="color-opt" style="background:#f9c642" data-color="#f9c642" onclick="toggleColor(this)"></div>
+          <div class="color-opt" style="background:#f96060" data-color="#f96060" onclick="toggleColor(this)"></div>
+          <div class="color-opt" style="background:#9b59b6" data-color="#9b59b6" onclick="toggleColor(this)"></div>
+          <div class="color-opt" style="background:#e67e22" data-color="#e67e22" onclick="toggleColor(this)"></div>
+          <div class="color-opt" style="background:#fff;border:1.5px solid #ddd" data-color="#ffffff" onclick="toggleColor(this)"></div>
+        </div>
+      </div>
+    </div>
+    <div class="form-row full">
+      <div class="form-group"><label>Notes</label><textarea id="p-notes" placeholder="Brand, supplier, details..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('add-product')">Cancel</button>
+      <button class="btn btn-primary" id="btn-save-product" onclick="saveProductAction()">Save Product</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD SALE (legacy modal, kept for barcode scan flow) -->
+<div class="modal-overlay" id="modal-add-sale">
+  <div class="modal">
+    <h3>Record Sale</h3>
+    <div class="form-row">
+      <div class="form-group"><label>Product</label><select id="s-product" onchange="fillSaleDetails()"></select></div>
+      <div class="form-group"><label>Color</label><select id="s-color"></select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Qty</label><input type="number" id="s-qty" value="1" min="1" oninput="calcSaleTotal()"></div>
+      <div class="form-group"><label>Unit Price (د.ع)</label><input type="number" id="s-price" oninput="calcSaleTotal()"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Date</label><input type="date" id="s-date"></div>
+      <div class="form-group"><label>Total</label><input type="text" id="s-total" readonly></div>
+    </div>
+    <div class="form-row full">
+      <div class="form-group"><label>Notes</label><textarea id="s-notes" placeholder="Customer info, discount..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('add-sale')">Cancel</button>
+      <button class="btn btn-primary" onclick="addSale()">Record Sale</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD CATEGORY -->
+<div class="modal-overlay" id="modal-add-category">
+  <div class="modal">
+    <h3>New Category</h3>
+    <div class="form-row">
+      <div class="form-group"><label>Name *</label><input type="text" id="c-name" placeholder="e.g. Electronics"></div>
+      <div class="form-group"><label>Icon (Emoji)</label><input type="text" id="c-icon" placeholder="📦"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('add-category')">Cancel</button>
+      <button class="btn btn-primary" onclick="addCategory()">Save Category</button>
+    </div>
+  </div>
+</div>
+
+<script src="{% static 'js/app.js' %}"></script>
+</body>
+</html>
